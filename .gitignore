@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.env.*
+!.env.example
+
+data/vector_store/
+data/databases/*.db
+
+# textbook and private planning docs
+*.pdf
+plan.md
+
+.streamlit/secrets.toml
+*.egg-info/
+build/
+dist/
+.ruff_cache/
+.DS_Store
+.claude/settings.local.json

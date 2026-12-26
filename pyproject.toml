@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "querymind"
+version = "0.1.0"
+description = "SQL and course-book assistant powered by LangChain"
+requires-python = ">=3.11"
+dependencies = [
+  "streamlit>=1.40,<2",
+  "pandas>=2.2,<3",
+  "SQLAlchemy>=2.0,<3",
+  "mysql-connector-python>=9.0,<10",
+  "langchain>=0.3,<1",
+  "langchain-community>=0.3,<1",
+  "langchain-core>=0.3,<1",
+  "langchain-chroma>=0.1,<2",
+  "langchain-groq>=0.2,<1",
+  "langchain-huggingface>=0.1,<1",
+  "langchain-text-splitters>=0.3,<1",
+  "pypdf>=5,<6",
+  "sentence-transformers>=3,<4",
+  "chromadb>=0.5,<2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<9", "ruff>=0.8,<1"]
+
+[project.scripts]
+querymind-build-index = "querymind.cli:build_index"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
