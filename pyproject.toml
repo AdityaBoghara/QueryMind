@@ -22,10 +22,16 @@ dependencies = [
   "pypdf>=5,<6",
   "sentence-transformers>=3,<4",
   "chromadb>=0.5,<2",
+  "pydantic>=2,<3",
+  "pydantic-settings>=2,<3",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<9", "ruff>=0.8,<1"]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=8,<9",
+    "ruff>=0.8,<1",
+]
 
 [project.scripts]
 querymind-build-index = "querymind.cli:build_index"

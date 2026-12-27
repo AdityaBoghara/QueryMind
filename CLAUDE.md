@@ -44,7 +44,8 @@ after it, so evals always score the internal validated SQL. Endpoints: `POST /as
 ## Non-negotiables
 
 - Model SQL runs only through `db.execute()`: read-only, a single `SELECT`, a row cap and a
-  timeout (SQLite's progress handler). There is never a second, unguarded path.
+  timeout. The database is MySQL (the course uses it): connect as a `SELECT`-only user, use a
+  read-only transaction and `max_execution_time`. There is never a second, unguarded path.
 - Never commit the textbook PDF, databases, the vector store, `.env` or anything generated.
   Data comes from `scripts/setup_data.py`.
 - Never copy eval questions into prompts or the example library.
@@ -63,7 +64,8 @@ after it, so evals always score the internal validated SQL. Endpoints: `POST /as
 - `src/querymind/app.py`: a Streamlit script that runs top to bottom on each rerun. It uses
   the LangChain `create_sql_agent` on Groq with Northwind opened read-only (`mode=ro`).
   The prompt pieces `SCHEMA_HINT`, `FEW_SHOT` and the agent prefix live here until they
-  move to `harness/prompts.py`. MySQL mode is still present (scheduled for removal).
+  move to `harness/prompts.py`. SQLite mode is scheduled for removal; the current MySQL mode
+  is unguarded (any user, no row cap or timeout).
   Results are re-run with `pd.read_sql_query` without a row cap (scheduled for a fix).
 - `src/querymind/rag/service.py`: Chroma plus local MiniLM embeddings, a relevance
   threshold that refuses off-topic questions, and map-reduce chapter summaries
@@ -71,5 +73,3 @@ after it, so evals always score the internal validated SQL. Endpoints: `POST /as
   It is to be ported to `textbook/rag.py`.
 - `src/querymind/config.py`: `Settings.from_env()` and the data directory constants.
   Reuse them.
-- Git history still contains the PDF, the databases and the Chroma index. The Day 0 fix
-  is a fresh repo, which is the owner's decision.

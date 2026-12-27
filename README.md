@@ -10,7 +10,9 @@ QueryMind is a Streamlit application for:
 ```bash
 uv sync
 source .venv/bin/activate
-cp .env.example .env
+cp .env.example .env    # then choose the two MySQL passwords
+docker compose up -d --wait
+python scripts/setup_data.py
 ```
 
 Set `GROQ_API_KEY` in `.env` or enter it in the application sidebar.
