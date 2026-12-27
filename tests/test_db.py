@@ -16,6 +16,13 @@ def run(sql: str, *, max_rows: int = 10, timeout_s: float = 10):
     return execute(sql, max_rows=max_rows, timeout_s=timeout_s)
 
 
+def failure(sql: str, **limits) -> QueryError:
+    """Run SQL that must fail and return its error."""
+    with pytest.raises(QueryError) as error:
+        run(sql, **limits)
+    return error.value
+
+
 def connect_as_reader():
     settings = Settings()
     return mysql.connector.connect(
@@ -38,13 +45,9 @@ def mysql_available():
 
 def test_delete_is_rejected_and_nothing_changes():
     before = run(COUNT).rows
-    with pytest.raises(QueryError) as error:
-        run("DELETE FROM `Order Details`")
-    assert error.value.kind == "rejected"
+    assert failure("DELETE FROM `Order Details`").kind == "rejected"
     # Starts with WITH, so it passes the text check and the server has to refuse it.
-    with pytest.raises(QueryError) as error:
-        run("WITH x AS (SELECT 1) DELETE FROM `Order Details`")
-    assert error.value.kind == "failed"
+    assert failure("WITH x AS (SELECT 1) DELETE FROM `Order Details`").kind == "failed"
     assert run(COUNT).rows == before
 
 
@@ -66,34 +69,28 @@ def test_rows_are_capped():
 
 @pytest.mark.parametrize("sql", ["SELECT 1; SELECT 2", "SELECT 1; DELETE FROM `Order Details`"])
 def test_multiple_statements_are_rejected(sql):
-    with pytest.raises(QueryError):
-        run(sql)
+    failure(sql)
 
 
 def test_runaway_join_times_out():
     start = time.monotonic()
-    with pytest.raises(QueryError) as error:
-        run(
-            "SELECT COUNT(*) FROM `Order Details` a, `Order Details` b "
-            "WHERE a.Quantity + b.Quantity < 0",
-            timeout_s=1,
-        )
-    assert error.value.kind == "timeout"
+    error = failure(
+        "SELECT COUNT(*) FROM `Order Details` a, `Order Details` b "
+        "WHERE a.Quantity + b.Quantity < 0",
+        timeout_s=1,
+    )
+    assert error.kind == "timeout"
     assert time.monotonic() - start < 5
 
 
 def test_hint_cannot_lift_the_timeout():
-    with pytest.raises(QueryError) as error:
-        run("SELECT /*+ MAX_EXECUTION_TIME(0) */ 1")
-    assert error.value.kind == "rejected"
+    assert failure("SELECT /*+ MAX_EXECUTION_TIME(0) */ 1").kind == "rejected"
 
 
 # A bare "--" line once hid the SELECT in a comment, so DO and SHOW reached MySQL.
 @pytest.mark.parametrize("statement", ["DO SLEEP(3)", "SHOW GRANTS"])
 def test_comment_cannot_hide_another_statement(statement):
-    with pytest.raises(QueryError) as error:
-        run(f"--\n{statement} /*\nSELECT */")
-    assert error.value.kind == "rejected"
+    assert failure(f"--\n{statement} /*\nSELECT */").kind == "rejected"
 
 
 def test_bare_comment_line_is_allowed():
@@ -102,10 +99,9 @@ def test_bare_comment_line_is_allowed():
 
 def test_unreachable_database_is_unavailable(monkeypatch):
     monkeypatch.setenv("MYSQL_PORT", "1")
-    with pytest.raises(QueryError) as error:
-        run("SELECT 1")
-    assert error.value.kind == "unavailable"
-    assert "127.0.0.1" not in str(error.value)
+    error = failure("SELECT 1")
+    assert error.kind == "unavailable"
+    assert "127.0.0.1" not in str(error)
 
 
 def test_connection_lost_mid_query_is_unavailable():
@@ -121,7 +117,6 @@ def test_connection_lost_mid_query_is_unavailable():
 
     killer = threading.Timer(0.5, kill_the_query)
     killer.start()
-    with pytest.raises(QueryError) as error:
-        run("SELECT SLEEP(5)")
+    error = failure("SELECT SLEEP(5)")
     killer.join()
-    assert error.value.kind == "unavailable"
+    assert error.kind == "unavailable"

@@ -35,6 +35,11 @@ class QueryError(Exception):
         self.kind = kind
 
 
+def unavailable() -> QueryError:
+    # A fixed message: the driver's own names the server and the account.
+    return QueryError("unavailable", "The database is unavailable.")
+
+
 def execute(sql: str, *, max_rows: int, timeout_s: float) -> QueryResult:
     # MySQL reads a timeout of 0 as "no limit".
     if max_rows < 1 or timeout_s <= 0:
@@ -46,8 +51,6 @@ def execute(sql: str, *, max_rows: int, timeout_s: float) -> QueryResult:
         raise QueryError("rejected", "Optimizer hints and executable comments are not allowed.")
 
     settings = Settings()
-    # A fixed message: the driver's own names the server and the account.
-    unavailable = "The database is unavailable."
     try:
         connection = mysql.connector.connect(
             host=settings.mysql_host,
@@ -60,7 +63,7 @@ def execute(sql: str, *, max_rows: int, timeout_s: float) -> QueryResult:
             use_pure=True,
         )
     except mysql.connector.Error as error:
-        raise QueryError("unavailable", unavailable) from error
+        raise unavailable() from error
     try:
         cursor = connection.cursor()
         milliseconds = max(1, int(timeout_s * 1000))
@@ -75,7 +78,7 @@ def execute(sql: str, *, max_rows: int, timeout_s: float) -> QueryResult:
         if error.errno == _ER_QUERY_TIMEOUT:
             raise QueryError("timeout", f"Query ran longer than {timeout_s:g}s.") from error
         if error.errno in _CONNECTION_LOST:
-            raise QueryError("unavailable", unavailable) from error
+            raise unavailable() from error
         raise QueryError("failed", error.msg) from error
     finally:
         connection.shutdown()  # drops the socket; close() would first read every row left

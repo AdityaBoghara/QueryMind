@@ -20,7 +20,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 
-from querymind.config import BOOK_PATH, VECTOR_STORE_DIR
+from querymind.config import BOOK_PATH, DATA_DIR
 from querymind.llm import make_llm
 from querymind.models import Citation
 
@@ -30,7 +30,7 @@ PAGE_OFFSET = 8
 FIRST_INDEX = 9  # Chapter 1; earlier pages are cover and contents
 END_INDEX = 150  # "About the Authors" onwards is not course material
 
-CHROMA_DIR = VECTOR_STORE_DIR / "chroma"
+CHROMA_DIR = DATA_DIR / "vector_store" / "chroma"
 COLLECTION_NAME = "course_book"
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 INDEX_VERSION = "v4-open-book"  # bump when chunking or embedding changes, to rebuild
@@ -115,6 +115,15 @@ def get_store() -> Chroma:
     return store
 
 
+def _citation(doc: Document, pages: str | None = None) -> Citation:
+    """Cite the passage's own page, or `pages` when it stands for a range."""
+    return Citation(
+        page=pages or doc.metadata["page"],
+        section=doc.metadata["section"],
+        snippet=" ".join(doc.page_content.split())[:SNIPPET_LENGTH],
+    )
+
+
 def explain_concepts(sql: str, question: str) -> tuple[str, list[Citation]]:
     """Explain the concepts behind a question (and its SQL, if any) from the textbook.
 
@@ -151,15 +160,7 @@ def explain_concepts(sql: str, question: str) -> tuple[str, list[Citation]]:
 
     citations = {}  # one per page, keeping the most relevant passage
     for doc, _ in scored:
-        page = doc.metadata["page"]
-        citations.setdefault(
-            page,
-            Citation(
-                page=page,
-                section=doc.metadata["section"],
-                snippet=" ".join(doc.page_content.split())[:SNIPPET_LENGTH],
-            ),
-        )
+        citations.setdefault(doc.metadata["page"], _citation(doc))
     return text, list(citations.values())
 
 
@@ -187,9 +188,8 @@ def _summarize_chapter(chapter: int) -> tuple[str, list[Citation]]:
         ).content
         for batch in batches
     ]
-    if len(parts) == 1:
-        summary = parts[0]
-    else:
+    summary = parts[0]
+    if len(parts) > 1:
         combined = "\n\n".join(f"Section {i}:\n{part}" for i, part in enumerate(parts, 1))
         summary = llm.invoke(
             f"Combine these section summaries into one coherent, well-structured summary "
@@ -198,9 +198,4 @@ def _summarize_chapter(chapter: int) -> tuple[str, list[Citation]]:
         ).content
 
     first, last = pages[0].metadata["page"], pages[-1].metadata["page"]
-    citation = Citation(
-        page=f"{first}-{last}",
-        section=pages[0].metadata["section"],
-        snippet=" ".join(pages[0].page_content.split())[:SNIPPET_LENGTH],
-    )
-    return f"{summary}\n\n(pp. {first}-{last})", [citation]
+    return f"{summary}\n\n(pp. {first}-{last})", [_citation(pages[0], f"{first}-{last}")]

@@ -79,7 +79,7 @@ def create_table_sql(source: sqlite3.Connection, table: str) -> str:
     if keys:
         parts.append(f"PRIMARY KEY ({', '.join(keys)})")
     for row in source.execute(f"PRAGMA foreign_key_list({quote(table)})"):
-        parent, column, parent_column = row[2], row[3], row[4]
+        parent, column, parent_column = row[2:5]
         parts.append(
             f"FOREIGN KEY ({quote(column)}) REFERENCES {quote(parent)} ({quote(parent_column)})"
         )
@@ -102,12 +102,12 @@ def load(source: sqlite3.Connection, connection, cursor) -> None:
 
 
 def create_reader(cursor, settings: Settings) -> None:
-    account = (settings.mysql_user,)
-    password = (settings.mysql_user, settings.mysql_password)
-    cursor.execute("CREATE USER IF NOT EXISTS %s@'%' IDENTIFIED BY %s", password)
-    cursor.execute("ALTER USER %s@'%' IDENTIFIED BY %s", password)
-    cursor.execute("REVOKE ALL PRIVILEGES, GRANT OPTION FROM %s@'%'", account)
-    cursor.execute(f"GRANT SELECT ON {quote(settings.mysql_database)}.* TO %s@'%'", account)
+    user = (settings.mysql_user,)
+    user_and_password = (settings.mysql_user, settings.mysql_password)
+    cursor.execute("CREATE USER IF NOT EXISTS %s@'%' IDENTIFIED BY %s", user_and_password)
+    cursor.execute("ALTER USER %s@'%' IDENTIFIED BY %s", user_and_password)
+    cursor.execute("REVOKE ALL PRIVILEGES, GRANT OPTION FROM %s@'%'", user)
+    cursor.execute(f"GRANT SELECT ON {quote(settings.mysql_database)}.* TO %s@'%'", user)
 
 
 def main() -> None:
@@ -144,8 +144,9 @@ def main() -> None:
     create_reader(cursor, settings)
 
     for table in tables(source):
-        expected = source.execute(f"SELECT COUNT(*) FROM {quote(table)}").fetchone()[0]
-        cursor.execute(f"SELECT COUNT(*) FROM {quote(table)}")
+        count = f"SELECT COUNT(*) FROM {quote(table)}"
+        expected = source.execute(count).fetchone()[0]
+        cursor.execute(count)
         found = cursor.fetchone()[0]
         if found != expected:
             sys.exit(f"{table}: {found} rows, expected {expected}. Run again with --reset.")

@@ -4,9 +4,7 @@ The wording is the prototype's, changed only where MySQL requires it, so the Pha
 measures the old agent's behaviour.
 """
 
-
-def schema_hint() -> str:
-    return """
+SCHEMA_HINT = """
 Key tables and columns (Northwind, MySQL):
 - Customers(CustomerID, CompanyName, ContactName, City, Region, Country)
 - Orders(OrderID, CustomerID, EmployeeID, OrderDate, ShipVia, Freight, ShipCountry)
@@ -21,9 +19,7 @@ Double quotes make a string in MySQL, not a name. Table names are case-sensitive
 Line-item revenue = UnitPrice * Quantity * (1 - Discount).
 """
 
-
-def few_shot() -> str:
-    return """
+FEW_SHOT = """
 Examples of correct SQL:
 Q: How many customers are in Germany?
 A: SELECT COUNT(*) FROM Customers WHERE Country = 'Germany';
@@ -46,7 +42,7 @@ def agent_prefix(table_names: list[str]) -> str:
         "Translate the user's request into a single correct MySQL query, then execute it and "
         "answer in plain English. "
         f"Use these exact table names: {', '.join(table_names)}. "
-        + schema_hint()
+        + SCHEMA_HINT
         + "Before running any query with sql_db_query, FIRST validate it with "
         "sql_db_query_checker. "
         "If unsure about a table's columns, call sql_db_schema on that table before writing the "
@@ -54,5 +50,5 @@ def agent_prefix(table_names: list[str]) -> str:
         "Never invent column names. Add LIMIT 20 to queries that could return many rows unless the "
         "user asks for a count or an exact number. "
         "Do not repeat an identical tool call. If the request is genuinely ambiguous, ask one "
-        "short clarifying question instead of guessing. " + few_shot()
+        "short clarifying question instead of guessing. " + FEW_SHOT
     )

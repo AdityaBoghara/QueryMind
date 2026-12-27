@@ -48,12 +48,23 @@ def show_citations(citations: list[Citation]) -> None:
                 say(f"**p. {c.page}**, {c.section}: {c.snippet}")
 
 
+def history_from(chat: list[tuple[str, Answer]]) -> list[Message]:
+    history = []
+    for asked, reply in chat:
+        # The SQL goes along so follow-ups like "and in France?" can reuse it.
+        sql = f"\nSQL: {reply.result.sql}" if reply.result else ""
+        history.append(Message(role="user", content=asked))
+        history.append(Message(role="assistant", content=reply.text + sql))
+    return history
+
+
 def show(reply: Answer | tuple[str, list[Citation]]) -> None:
     if isinstance(reply, Answer):
         show_answer(reply)
     else:
-        say(reply[0])
-        show_citations(reply[1])
+        text, citations = reply
+        say(text)
+        show_citations(citations)
 
 
 st.set_page_config(page_title="QueryMind (testing)")
@@ -77,13 +88,7 @@ if question := st.chat_input(mode):
         try:
             with st.spinner("Working..."):
                 if mode == DATABASE:
-                    history = []
-                    for asked, reply in chats[mode]:
-                        # The SQL goes along so follow-ups like "and in France?" can reuse it.
-                        sql = f"\nSQL: {reply.result.sql}" if reply.result else ""
-                        history.append(Message(role="user", content=asked))
-                        history.append(Message(role="assistant", content=reply.text + sql))
-                    reply = answer(question, history)
+                    reply = answer(question, history_from(chats[mode]))
                 else:
                     reply = explain_concepts("", question)
         except (QueryError, RuntimeError, FileNotFoundError, groq.APIError) as error:
