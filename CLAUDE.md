@@ -6,7 +6,7 @@ rebuilt from a prototype into a measured, production-grade system. The plan is i
 
 ## Work split: the most important rule
 
-The owner writes the **core**. Claude builds **boilerplate only**.
+The owner writes the **core**. Claude builds **boilerplate only**. This starts from the phase 2.
 
 - **Core (do not write; only explain concepts or review code the owner wrote):**
   prompts (`harness/prompts.py`), the harness loop (`harness/loop.py` → `answer()`),
@@ -55,21 +55,19 @@ after it, so evals always score the internal validated SQL. Endpoints: `POST /as
 ## Commands
 
 - Install: `uv sync` (the lockfile is `uv.lock`)
-- Run (current prototype): `uv run streamlit run app.py`
+- Data: `docker compose up -d --wait`, then `uv run python scripts/setup_data.py`
+- Run the testing UI: `uv run streamlit run ui/app.py`
 - Build the textbook index: `uv run querymind-build-index`
-- Tests: `uv run pytest` · Lint: `uv run ruff check src tests app.py`
+- Tests: `uv run pytest` · Lint: `uv run ruff check src tests ui scripts`
 
-## Current state (prototype, before Phase 1)
+## Current state (Phase 1 done, 2026-12-26)
 
-- `src/querymind/app.py`: a Streamlit script that runs top to bottom on each rerun. It uses
-  the LangChain `create_sql_agent` on Groq with Northwind opened read-only (`mode=ro`).
-  The prompt pieces `SCHEMA_HINT`, `FEW_SHOT` and the agent prefix live here until they
-  move to `harness/prompts.py`. SQLite mode is scheduled for removal; the current MySQL mode
-  is unguarded (any user, no row cap or timeout).
-  Results are re-run with `pd.read_sql_query` without a row cap (scheduled for a fix).
-- `src/querymind/rag/service.py`: Chroma plus local MiniLM embeddings, a relevance
-  threshold that refuses off-topic questions, and map-reduce chapter summaries
-  (`CHAPTERS` + `PAGE_OFFSET`). Bump `INDEX_VERSION` when chunking or embedding changes.
-  It is to be ported to `textbook/rag.py`.
-- `src/querymind/config.py`: `Settings.from_env()` and the data directory constants.
-  Reuse them.
+- `db.py`, `models.py`, `config.py` and MySQL setup are in place. SQLite mode is gone; the
+  SQLite file is only the source `scripts/setup_data.py` loads MySQL from.
+- `harness/loop.py`: `answer()` is a stub that wraps the LangChain `create_sql_agent`.
+  `GuardedDatabase` sends the agent's SQL through `db.execute()`. `kind` is guessed from the
+  reply until Phase 3.
+- `harness/prompts.py`: the prototype's prompts, changed only for MySQL.
+- `textbook/rag.py`: `explain_concepts()` over Watt and Eng, "Database Design, 2nd Edition"
+  (CC BY 4.0). Bump `INDEX_VERSION` when chunking or embedding changes.
+- The model is `openai/gpt-oss-120b` (Groq retired Llama 3.3 70B on 2026-08-16).

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "querymind"
 version = "0.1.0"
-description = "SQL and course-book assistant powered by LangChain"
+description = "Course-grounded SQL tutor for database students"
 requires-python = ">=3.11"
 dependencies = [
   "streamlit>=1.40,<2",

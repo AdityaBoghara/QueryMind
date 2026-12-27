@@ -8,6 +8,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 DATABASE_DIR = DATA_DIR / "databases"
 BOOKS_DIR = DATA_DIR / "books"
 VECTOR_STORE_DIR = DATA_DIR / "vector_store"
+BOOK_PATH = BOOKS_DIR / "database-design-2e-watt-eng.pdf"
 
 
 class Settings(BaseSettings):
@@ -18,9 +19,9 @@ class Settings(BaseSettings):
     )
 
     groq_api_key: str | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
 
-    # SQLite source file: setup_data.py loads MySQL from it, and the prototype app still reads it.
+    # SQLite source file that setup_data.py loads MySQL from.
     northwind_database: Path = DATABASE_DIR / "northwind.db"
 
     mysql_host: str = "127.0.0.1"
@@ -36,7 +37,3 @@ class Settings(BaseSettings):
     # Limits that callers pass to db.execute().
     max_rows: int = Field(200, ge=1)
     query_timeout_s: float = Field(5.0, gt=0)
-
-    @classmethod
-    def from_env(cls) -> "Settings":
-        return cls()

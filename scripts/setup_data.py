@@ -1,8 +1,7 @@
-"""Download Northwind, load it into MySQL and create the SELECT-only user.
+"""Download Northwind and the textbook, load MySQL and create the SELECT-only user.
 
 Run `docker compose up -d --wait` first, then `uv run python scripts/setup_data.py`.
 Pass --reset to drop the MySQL database and load it again. Views are not loaded.
-The textbook download is added once the book is chosen.
 """
 
 import argparse
@@ -14,16 +13,19 @@ from pathlib import Path
 
 import mysql.connector
 
-# Same as app.py: do not depend on the editable install's .pth file.
+# Do not depend on the editable install's .pth file.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from querymind.config import Settings
+from querymind.config import BOOK_PATH, Settings
 
 URL = (
     "https://raw.githubusercontent.com/jpwhite3/northwind-SQLite3/"
     "807e2172c45402a1873cfd68b51e36959470fd2e/dist/northwind.db"
 )
 SHA256 = "2f4f5c68dfcd33ba27373eae48c7a4869800c68095ee0f9f0da494f83382a877"
+# "Database Design, 2nd Edition", Watt and Eng, CC BY 4.0, from the BC public repository.
+BOOK_URL = "https://dc.arcabc.ca/_flysystem/repo-bin/2021-10/dc_51320_1.pdf"
+BOOK_SHA256 = "112022e716455d9b203db1e88560572800e141f282aa2d96475bcdcaf9b76a5d"
 TYPES = {
     "INTEGER": "INT",
     "NUMERIC": "DECIMAL(19,4)",
@@ -44,16 +46,16 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def download(path: Path) -> None:
+def download(url: str, expected: str, path: Path) -> None:
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")
-        print(f"Downloading {URL}")
-        urllib.request.urlretrieve(URL, part)
-        if sha256(part) != SHA256:
+        print(f"Downloading {url}")
+        urllib.request.urlretrieve(url, part)
+        if sha256(part) != expected:
             sys.exit(f"Downloaded file has the wrong SHA-256. Left at {part} for inspection.")
         part.replace(path)
-    if sha256(path) != SHA256:
+    if sha256(path) != expected:
         sys.exit(f"{path} is not the expected file. Move it away and run this again.")
 
 
@@ -119,7 +121,8 @@ def main() -> None:
     if settings.mysql_user in ("root", settings.mysql_admin_user):
         sys.exit("MYSQL_USER must be a separate, unprivileged account.")
 
-    download(settings.northwind_database)
+    download(URL, SHA256, settings.northwind_database)
+    download(BOOK_URL, BOOK_SHA256, BOOK_PATH)
     source = sqlite3.connect(f"file:{settings.northwind_database}?mode=ro", uri=True)
     connection = mysql.connector.connect(
         host=settings.mysql_host,
