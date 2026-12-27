@@ -12,7 +12,6 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
 COPY app.py ./
-COPY data ./data
 RUN uv sync --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH"

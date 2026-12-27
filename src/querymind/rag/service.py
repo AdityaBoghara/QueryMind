@@ -11,6 +11,7 @@ Embeddings run locally via sentence-transformers, so no key beyond Groq is neede
 """
 
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -181,8 +182,8 @@ def build_or_load_store(pdf_path, pdf_mtime, embeddings=None):
         try:
             if json.loads(meta_file.read_text()) == fingerprint and store._collection.count() > 0:
                 return store
-        except Exception:
-            pass  # fall through and rebuild
+        except Exception:  # any unreadable index is rebuilt
+            logging.getLogger(__name__).exception("Could not check the stored index.")
 
     # (Re)build from scratch.
     store.delete_collection()
@@ -207,18 +208,20 @@ def _build_chain(llm):
         [
             (
                 "system",
-                "You are a helpful teaching assistant for a course. "
-                "Answer the student's question using ONLY the course-book excerpts below. "
-                "You must not use any outside knowledge. If the excerpts do not contain "
-                "the answer, reply exactly: "
-                f'"{REFUSAL_MESSAGE}" '
-                "Otherwise give a thorough, detailed explanation grounded in the excerpts: "
-                "explain the key idea in your own words, define any important terms, walk "
-                "through relevant steps or examples the book gives, and organize longer "
-                "answers with short paragraphs or bullet points so they are easy to follow. "
-                "Do not pad the answer with information that is not supported by the "
-                "excerpts. Cite the page numbers you used, e.g. (p. 12).\n\n"
-                "Course-book excerpts:\n{context}",
+                (
+                    "You are a helpful teaching assistant for a course. "
+                    "Answer the student's question using ONLY the course-book excerpts below. "
+                    "You must not use any outside knowledge. If the excerpts do not contain "
+                    "the answer, reply exactly: "
+                    f'"{REFUSAL_MESSAGE}" '
+                    "Otherwise give a thorough, detailed explanation grounded in the excerpts: "
+                    "explain the key idea in your own words, define any important terms, walk "
+                    "through relevant steps or examples the book gives, and organize longer "
+                    "answers with short paragraphs or bullet points so they are easy to follow. "
+                    "Do not pad the answer with information that is not supported by the "
+                    "excerpts. Cite the page numbers you used, e.g. (p. 12).\n\n"
+                    "Course-book excerpts:\n{context}"
+                ),
             ),
             ("human", "{input}"),
         ]
@@ -233,10 +236,7 @@ def render_book_qa(llm):
 
     pdfs = find_pdfs()
     if not pdfs:
-        st.info(
-            "No PDF found. Place your course-book PDF in "
-            "`data/books/` and reload."
-        )
+        st.info("No PDF found. Place your course-book PDF in `data/books/` and reload.")
         st.stop()
 
     if len(pdfs) == 1:
@@ -279,7 +279,9 @@ def render_book_qa(llm):
     if chapter is not None:
         with st.chat_message("assistant"):
             if chapter not in CHAPTERS:
-                reply = f"This book only has Chapters 1–{max(CHAPTERS)}; there is no Chapter {chapter}."
+                reply = (
+                    f"This book only has Chapters 1–{max(CHAPTERS)}; there is no Chapter {chapter}."
+                )
             else:
                 with st.spinner(f"Summarizing Chapter {chapter}…"):
                     page_texts = _chapter_page_texts(pdf_path, chapter)

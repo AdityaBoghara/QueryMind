@@ -23,6 +23,16 @@ Set `GROQ_API_KEY` in `.env` or enter it in the application sidebar.
 streamlit run app.py
 ```
 
+## Run in Docker
+
+The image holds no data, so mount `data/` when you run it. Run the setup step above
+first to download the database, and enter your Groq key in the sidebar.
+
+```bash
+docker build -t querymind .
+docker run -p 127.0.0.1:8501:8501 -v "$PWD/data:/app/data" querymind
+```
+
 ## Build the course-book index
 
 Place PDFs in `data/books/`, then run:

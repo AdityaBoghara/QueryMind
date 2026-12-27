@@ -1,2 +1,1 @@
 """QueryMind application package."""
-

@@ -1,5 +1,6 @@
 """Guarded executor tests. They need the local MySQL loaded by scripts/setup_data.py."""
 
+import threading
 import time
 
 import mysql.connector
@@ -85,3 +86,42 @@ def test_hint_cannot_lift_the_timeout():
     with pytest.raises(QueryError) as error:
         run("SELECT /*+ MAX_EXECUTION_TIME(0) */ 1")
     assert error.value.kind == "rejected"
+
+
+# A bare "--" line once hid the SELECT in a comment, so DO and SHOW reached MySQL.
+@pytest.mark.parametrize("statement", ["DO SLEEP(3)", "SHOW GRANTS"])
+def test_comment_cannot_hide_another_statement(statement):
+    with pytest.raises(QueryError) as error:
+        run(f"--\n{statement} /*\nSELECT */")
+    assert error.value.kind == "rejected"
+
+
+def test_bare_comment_line_is_allowed():
+    assert run("--\nSELECT 1").rows == [[1]]
+
+
+def test_unreachable_database_is_unavailable(monkeypatch):
+    monkeypatch.setenv("MYSQL_PORT", "1")
+    with pytest.raises(QueryError) as error:
+        run("SELECT 1")
+    assert error.value.kind == "unavailable"
+    assert "127.0.0.1" not in str(error.value)
+
+
+def test_connection_lost_mid_query_is_unavailable():
+    def kill_the_query():
+        connection = connect_as_reader()  # an account may kill its own connections
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT ID FROM information_schema.PROCESSLIST WHERE INFO = 'SELECT SLEEP(5)'"
+        )
+        for (thread,) in cursor.fetchall():
+            cursor.execute(f"KILL {thread}")
+        connection.close()
+
+    killer = threading.Timer(0.5, kill_the_query)
+    killer.start()
+    with pytest.raises(QueryError) as error:
+        run("SELECT SLEEP(5)")
+    killer.join()
+    assert error.value.kind == "unavailable"
